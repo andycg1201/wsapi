@@ -1,6 +1,6 @@
 # Notas del proyecto WSAPI - Donde quedamos
 
-**Fecha:** 13 de agosto de 2026 (actualizado)
+**Fecha:** 15 de agosto de 2026 (actualizado)
 
 ---
 
@@ -32,7 +32,7 @@ El badge/aviso de “hay versión nueva” puede seguir apareciendo; **ignorar**
 | **VPS 1 (wsapi-vps)** | 46.225.142.215 | ~5 | SSH directo + consola Hetzner |
 | **VPS 2 (halconsat2)** | 46.225.92.152 | ~6 | SSH clave `id_ed25519.pub` |
 
-- **Ambos VPS al día**, mismo código, `settings.json` con alertas a **593997652586**, **Baileys 7.0.0-rc13** (rc14 disponible; **no actualizar** por ahora).
+- **Ambos VPS al día** (`7f57f79`), mismo código, `settings.json` con alertas a **593997652586**, **Baileys 7.0.0-rc13** (rc14 disponible; **no actualizar** por ahora). Telegram + Destinos desplegado en los dos.
 - **Admin WhatsApp:** 593997652586 (0997652586 Ecuador).
 - **Ojo consola Hetzner:** el teclado cambia caracteres (`{`→`[`, `"`→`'`, `>`→`.`). Preferir SSH o `setup-vps.sh` / `update.sh`.
 - **Pi (192.168.100.6):** liberado. No producción. · **ngrok:** ya no se usa.
@@ -64,6 +64,8 @@ El badge/aviso de “hay versión nueva” puede seguir apareciendo; **ignorar**
 | `cbfb15e` | CMA/CMP: **sin** aviso “Posible plantilla no corresponde” |
 | `b7dfe6a` | **Telegram:** bots en `/pair`, endpoint propio (WhatsApp intacto) |
 | `d3cb2c2` | Panel: quitar texto de ayuda de Telegram |
+| `5bb9809` | Telegram **Destinos**: nombre, descripción, enlace, expulsar (bot admin) |
+| `7f57f79` | Panel: quitar ayuda en Destinos |
 
 ### Panel `/pair`
 
@@ -78,7 +80,7 @@ El badge/aviso de “hay versión nueva” puede seguir apareciendo; **ignorar**
 - Auto-refresh 5 s · pastillas de resumen
 - **Clic en pastillas** enviados / fallidos / descartados / limitados → modal con detalle (muestra del mensaje)
 - Botón rojo **"Problemas"** · badge Baileys nueva versión · Exclusiva/Dinámica · contador por sesión
-- Sección **Telegram** (abajo): + Bot · Probar · Copiar URL · eliminar (mismo PIN). Sin texto de ayuda extra.
+- Sección **Telegram** (abajo): + Bot · Probar · Copiar URL · **Destinos** · eliminar (mismo PIN). Sin textos de ayuda extra.
 
 ### URLs Traccar
 
@@ -186,16 +188,17 @@ Plantillas en repo: `config/settings.example.json` · `config/settings.halconsof
 - **Exclusiva:** solo con `&session=` (cliente que debe recibir siempre del mismo número)
 - Dejar la mayoría dinámicas; exclusiva solo cuando haga falta
 
-### Telegram (bots, independiente de WhatsApp) — `b7dfe6a` / `d3cb2c2`
-- Código nuevo: `src/telegram-manager.js`. **No modifica** Baileys ni `/messages/chat`.
-- Panel `/pair` → sección **Telegram** (+ Bot, Probar, Copiar URL, eliminar con PIN). Sin párrafo de ayuda.
-- Tokens en `config/telegram.json` (gitignored). Ejemplo: `config/telegram.example.json`.
-- URL: `/messages/telegram?to=CHAT_ID&body=MENSAJE&session=telegram_XXXX`
-- Un bot = una sesión. Destino = `chat_id` (no número de WhatsApp).
-- Mismos filtros de antigüedad / ráfaga en handler aparte.
-- Liviano: HTTP puntual, sin QR ni WebSocket.
-- Cómo usar: BotFather → token → panel → Probar con tu `chat_id` → copiar URL a Traccar.
-- **Destinos / administrar grupo** (comodidad): lista de chat_id conocidos. Si el bot es **admin** del grupo: cambiar nombre, descripción, generar enlace, expulsar por `user_id`. No crea grupos ni lee el chat. WhatsApp no se toca.
+### Telegram (bots, independiente de WhatsApp)
+- Código: `src/telegram-manager.js`. **No modifica** Baileys ni `/messages/chat`.
+- Panel `/pair` → **Telegram**: + Bot, Probar, Copiar URL, Destinos, eliminar (PIN). Sin párrafos de ayuda.
+- Tokens + destinos en `config/telegram.json` (gitignored).
+- URL Traccar: `http://IP:3000/messages/telegram?to=%NUMBER%&body=%MESSAGE%&session=telegram_XXXX`
+  - `IP` = VPS real · `session` = ID del panel (`telegram_8859645065`), **no** el token ni el username
+  - `%NUMBER%` = `chat_id` (usuario o grupo). En Traccar, el “teléfono” es ese Id.
+- El usuario debe dar **Start** al bot (si no: `chat not found`). En grupo: bot dentro del grupo.
+- Cómo usar: BotFather → token → panel → Start/añadir al grupo → Probar → copiar URL.
+- **Destinos** (`5bb9809`): se guardan al Probar o al añadir `chat_id`. **Administrar** (solo si el bot es admin del grupo): nombre, descripción, generar enlace, expulsar con `user_id` (@userinfobot). No crea grupos ni lee el historial del chat.
+- Liviano: HTTP puntual. WhatsApp intacto.
 
 ---
 
@@ -211,7 +214,7 @@ Plantillas en repo: `config/settings.example.json` · `config/settings.halconsof
 | **Proxy Bright Data** | Decidir con stats de uso |
 | **Sesión inexistente sin basura** (opcional) | Traccar TDI (`89.117.17.39`) pegaba a VPS1 con `session=numero_1784301738904` ya borrada → clientes **no** reciben (error sesión). Opción: descartar silencioso. Cortar en Traccar es lo correcto. |
 
-**Resueltos jul–ago 2026:** QR · retry · Problemas · filtro antigüedad · stats Ecuador · alertas admin · silencio Traccar · anti-ráfaga (SOS/ON/OFF + CMA/CMP INGRESO/SALIDA libres; sin aviso admin en esas ráfagas) · geocerca en clave throttle · plantilla no corresponde (tipo en 1.ª línea; CMA/CMP sin “Posible…”) · historial + sessionId · **Telegram bots** (panel + `/messages/telegram`) · Baileys 7 rc13 (no rc14) · SSH ambos VPS · backups · update.sh.
+**Resueltos jul–ago 2026:** QR · retry · Problemas · filtro antigüedad · stats Ecuador · alertas admin · silencio Traccar · anti-ráfaga (SOS/ON/OFF + CMA/CMP INGRESO/SALIDA libres; sin aviso admin en esas ráfagas) · geocerca en clave throttle · plantilla no corresponde (tipo en 1.ª línea; CMA/CMP sin “Posible…”) · historial + sessionId · **Telegram** (bots, envío, Destinos/admin grupo) · Baileys 7 rc13 (no rc14) · SSH ambos VPS · backups · update.sh.
 
 ---
 
