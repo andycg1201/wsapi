@@ -282,10 +282,19 @@ const templateAlertedUntil = new Map(); // alertKey -> timestamp hasta el cual n
 const TEMPLATE_PAIR_WINDOW_MS = 45 * 1000; // dos SALIDA a geocercas distintas
 const TEMPLATE_ALERT_COOLDOWN_MS = 30 * 60 * 1000; // máx 1 aviso/30 min por caso
 
+/** Quita emoji/símbolos del título (ej. "🚪 SALIDA" → "SALIDA"). */
+function normalizeTitleLine(line) {
+  return String(line || '')
+    .replace(/^[^\p{L}\p{N}]+/gu, '')
+    .trim()
+    .toUpperCase();
+}
+
 function detectEventType(body) {
   const text = String(body);
   const head = text.slice(0, 120).toUpperCase();
   const firstLine = (text.split('\n')[0] || '').trim().toUpperCase();
+  const title = normalizeTitleLine(text.split('\n')[0]);
 
   if (/AUXILIO/.test(head) || /AUXILIO/.test(text)) return 'AUXILIO';
   // Encendido / Apagado — sin throttle (igual que SOS)
@@ -298,10 +307,13 @@ function detectEventType(body) {
     || /APAGADO|IGNITION\s*OFF|MOTOR\s*OFF/.test(head)
   ) return 'APAGADO';
   if (/EXCESO/.test(head)) return 'EXCESO';
-  // Solo primera línea: geocercas como "INGRESO AL PARQUE" no deben marcar tipo INGRESO
-  if (firstLine === 'INGRESO' || firstLine.startsWith('INGRESO ')) return 'INGRESO';
-  if (firstLine === 'SALIDA' || firstLine.startsWith('SALIDA ')) return 'SALIDA';
+  // Primera línea (con o sin emoji): "INGRESO AL PARQUE" sigue siendo OTRO
+  if (title === 'INGRESO') return 'INGRESO';
+  if (title === 'SALIDA') return 'SALIDA';
   if (/BATER[IÍ]A|BATTERY/.test(head) || firstLine === 'BATERIA' || firstLine === 'BATERÍA') return 'BATERIA';
+  // Ubiqsat/OpenGTS: título con emoji o cuerpo "ha salido/ingresado"
+  const motion = detectBodyMotion(text);
+  if (motion) return motion;
   return 'OTRO';
 }
 
@@ -313,6 +325,40 @@ function isNoThrottleEvent(eventType) {
 /** Flota Mariano Acosta (CMA) / Campesinos (CMP), ej. "10 CMA", "08 CMP" */
 function isCmaOrCmpFleet(body) {
   return /\b\d{1,4}\s*CM[AP]\b/i.test(String(body));
+}
+
+/** Nombres de país (geocerca nacional) — salidas anidadas provincia/cantón + país. */
+const COUNTRY_GEOFENCE_NAMES = new Set([
+  'ECUADOR', 'COLOMBIA', 'PERU', 'PERÚ', 'BRASIL', 'BRAZIL', 'CHILE',
+  'BOLIVIA', 'VENEZUELA', 'PANAMA', 'PANAMÁ', 'ARGENTINA', 'MEXICO', 'MÉXICO',
+  'PAIS ECUADOR', 'PAÍS ECUADOR',
+]);
+
+function normalizeGeofenceName(name) {
+  return String(name || '')
+    .trim()
+    .toUpperCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/\s+/g, ' ');
+}
+
+function isCountryGeofenceName(name) {
+  const n = normalizeGeofenceName(name);
+  if (!n || n === '-') return false;
+  if (COUNTRY_GEOFENCE_NAMES.has(n)) return true;
+  if (COUNTRY_GEOFENCE_NAMES.has(n.replace(/^PAIS\s+/, ''))) return true;
+  return /^PAIS[_\s]/.test(n) || n === 'PAIS_ECUADOR';
+}
+
+/**
+ * Dos SALIDA distintas en segundos: si una es país y la otra no,
+ * es salida anidada (provincia/cantón + país) — no es plantilla mal.
+ */
+function isNestedCountryDualSalida(geoA, geoB) {
+  const a = isCountryGeofenceName(geoA);
+  const b = isCountryGeofenceName(geoB);
+  return a !== b; // exactamente una es país
 }
 
 /** Sin freno: SOS/ON/OFF, o INGRESO/SALIDA de vehículos CMA/CMP */
@@ -338,10 +384,14 @@ function detectVehicleKey(body) {
   return 's/n';
 }
 
-/** Geocerca del texto (ej. "ha salido de Santo Domingo", "ha ingresado a Pichincha"). */
+/** Geocerca del texto (Traccar, Ubiqsat/OpenGTS, etc.). */
 function detectGeofenceKey(body) {
   const text = String(body);
-  const m = /ha\s+(?:salido\s+de|ingresado\s+a)\s+(.+?)\s+por\s+la\s+siguiente/i.exec(text);
+  let m = /ha\s+(?:salido\s+de|ingresado\s+a)\s+(.+?)\s+por\s+la\s+siguiente/i.exec(text);
+  if (m?.[1]) return m[1].trim().toUpperCase().replace(/\s+/g, ' ').slice(0, 60);
+  m = /ha\s+salido\s+de\s+(.+?)(?:\.|,|\n|$)/i.exec(text);
+  if (m?.[1]) return m[1].trim().toUpperCase().replace(/\s+/g, ' ').slice(0, 60);
+  m = /ha\s+ingresado\s+a\s+(.+?)(?:\.|,|\n|$)/i.exec(text);
   if (m?.[1]) return m[1].trim().toUpperCase().replace(/\s+/g, ' ').slice(0, 60);
   return '-';
 }
@@ -400,8 +450,9 @@ function checkTemplateIssues(to, body) {
     const prev = recentSalidaGeo.get(vk);
     // CMA/CMP (Mariano Acosta / Campesinos): no avisar "Posible plantilla…"
     if (
-      !isCmaOrCmpFleet(body)
-      && prev
+      prev
+      && !isCmaOrCmpFleet(body)
+      && !isNestedCountryDualSalida(prev.geofence, geofence)
       && prev.geofence !== geofence
       && now - prev.ts < TEMPLATE_PAIR_WINDOW_MS
     ) {
