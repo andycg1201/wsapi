@@ -931,7 +931,6 @@ async function connectSession(sessionConfig) {
   const sock = makeWASocket({
     auth: state,
     browser: ['Mac OS', 'Chrome', '14.4.1'],
-    printQRInTerminal: false,
     markOnlineOnConnect: true,
     keepAliveIntervalMs: 30000,
     // Reintentos cuando el cliente no puede descifrar ("Esperando el mensaje"):

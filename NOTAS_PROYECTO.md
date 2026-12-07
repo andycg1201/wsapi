@@ -1,6 +1,6 @@
 # Notas del proyecto WSAPI - Donde quedamos
 
-**Fecha:** 15 de agosto de 2026 (actualizado)
+**Fecha:** 7 de diciembre de 2026 (actualizado)
 
 ---
 
@@ -10,16 +10,15 @@ Sistema de notificaciones WhatsApp **sin UltraMsg**. Baileys con múltiples núm
 
 ---
 
-## Decisión Baileys (28 jul 2026)
+## Decisión Baileys (7 dic 2026)
 
-Hay `baileys@7.0.0-rc14` en npm (RC / pre-estable). **Decidido: quedarnos en `7.0.0-rc13`.**
+**Producción: `baileys@7.0.2`** (pin exacto) + parche MACOS `patches/baileys+7.0.2.patch`.
 
-- Producción estable con rc13 + patch MACOS (`patches/baileys+7.0.0-rc13.patch`).
-- Subir a rc14 **no es necesario** mientras no haya fallos (Bad MAC, caídas, rechazo de WhatsApp).
-- rc14 tocaría `validate-connection` → habría que **regenerar el parche** y desplegar con cuidado (local → VPS1 → VPS2 + backup `auth_sessions`).
-- Próxima actualización seria: cuando salga **7.0.0 estable**, o si rc13 empieza a fallar.
-
-El badge/aviso de “hay versión nueva” puede seguir apareciendo; **ignorar** salvo urgencia.
+- Salimos de `7.0.0-rc13` (mayo) → **7.0.2** (4 dic): versión **estable** + avisos de seguridad (retry receipts, handshake, media).
+- **No subir a `7.1.1`** por ahora (salió el 7 dic; Advent diario; libsignal Rust / 7.1.0). Esperar que se asiente.
+- Parche MACOS regenerado (WhatsApp sigue rechazando Platform.WEB).
+- Auth de rc13 debe cargar **sin re-QR**. Backup `auth_sessions` antes de cada VPS.
+- El badge de “hay versión nueva” puede mostrar 7.1.x; **ignorar** salvo que 7.0.2 falle.
 
 ---
 
@@ -32,7 +31,7 @@ El badge/aviso de “hay versión nueva” puede seguir apareciendo; **ignorar**
 | **VPS 1 (wsapi-vps)** | 46.225.142.215 | ~5 | SSH directo + consola Hetzner |
 | **VPS 2 (halconsat2)** | 46.225.92.152 | ~6 | SSH clave `id_ed25519.pub` |
 
-- **Ambos VPS al día** (`7f57f79`), mismo código, `settings.json` con alertas a **593997652586**, **Baileys 7.0.0-rc13** (rc14 disponible; **no actualizar** por ahora). Telegram + Destinos desplegado en los dos.
+- **Ambos VPS:** mismo código, `settings.json` con alertas a **593997652586**, **Baileys 7.0.2** + parche MACOS. Telegram + Destinos. **No subir a 7.1.x** por ahora.
 - **Admin WhatsApp:** 593997652586 (0997652586 Ecuador).
 - **Ojo consola Hetzner:** el teclado cambia caracteres (`{`→`[`, `"`→`'`, `>`→`.`). Preferir SSH o `setup-vps.sh` / `update.sh`.
 - **Pi (192.168.100.6):** liberado. No producción. · **ngrok:** ya no se usa.
@@ -174,10 +173,11 @@ Plantillas en repo: `config/settings.example.json` · `config/settings.halconsof
 ### Problemas (números sin WhatsApp)
 - Botón en panel · `config/failed_numbers.json` · muestra del mensaje
 
-### Baileys 7.0.0-rc13 (actual en prod — mantener)
-- Patch: `patches/baileys+7.0.0-rc13.patch` (Platform.MACOS)
-- Chequeo diario npm → badge + WhatsApp si hay versión nueva
-- **rc14 disponible pero descartado por ahora** (RC; riesgo del parche). Ver decisión arriba.
+### Baileys 7.0.2 (actual en prod)
+- Patch: `patches/baileys+7.0.2.patch` (Platform.MACOS)
+- Pin exacto en `package.json` (no `^`, para no caer en 7.1.x)
+- Chequeo diario npm → badge; 7.1.x se puede ignorar
+- **7.1.1+** (Advent dic 2026): no actualizar hasta que se asiente
 
 ### Backup / scripts
 - `backups/auth_YYYY-MM-DD.tar.gz` (últimos 7)
@@ -206,7 +206,7 @@ Plantillas en repo: `config/settings.example.json` · `config/settings.halconsof
 
 | Tema | Notas |
 |------|-------|
-| **Baileys rc14 / 7.0 estable** | **No urgente.** Quedamos en rc13. Valorar solo si hay fallos o cuando salga **7.0.0 estable** (noche + snapshot + regenerar patch). |
+| **Baileys 7.1.x** | **No urgente.** Quedamos en 7.0.2. Valorar cuando el Advent se calme o si 7.0.2 falla (noche + snapshot + regenerar patch). |
 | **Monitorear Bad MAC** | Comparar con pre-v7; ver si bajan "Esperando el mensaje" en clientes |
 | **Revisar botón Problemas** (Andre) | Depurar de Traccar números sin WhatsApp |
 | **Panel único 2 VPS** | Una vista con ambos servidores |
@@ -214,7 +214,7 @@ Plantillas en repo: `config/settings.example.json` · `config/settings.halconsof
 | **Proxy Bright Data** | Decidir con stats de uso |
 | **Sesión inexistente sin basura** (opcional) | Traccar TDI (`89.117.17.39`) pegaba a VPS1 con `session=numero_1784301738904` ya borrada → clientes **no** reciben (error sesión). Opción: descartar silencioso. Cortar en Traccar es lo correcto. |
 
-**Resueltos jul–ago 2026:** QR · retry · Problemas · filtro antigüedad · stats Ecuador · alertas admin · silencio Traccar · anti-ráfaga (SOS/ON/OFF + CMA/CMP INGRESO/SALIDA libres; sin aviso admin en esas ráfagas) · geocerca en clave throttle · plantilla no corresponde (tipo en 1.ª línea; CMA/CMP sin “Posible…”) · historial + sessionId · **Telegram** (bots, envío, Destinos/admin grupo) · Baileys 7 rc13 (no rc14) · SSH ambos VPS · backups · update.sh.
+**Resueltos jul–dic 2026:** QR · retry · Problemas · filtro antigüedad · stats Ecuador · alertas admin · silencio Traccar · anti-ráfaga (SOS/ON/OFF + CMA/CMP INGRESO/SALIDA libres; sin aviso admin en esas ráfagas) · geocerca en clave throttle · plantilla no corresponde (tipo en 1.ª línea; CMA/CMP sin “Posible…”) · historial + sessionId · **Telegram** (bots, envío, Destinos/admin grupo) · **Baileys 7.0.2** (salida de rc13; no 7.1.x) · SSH ambos VPS · backups · update.sh.
 
 ---
 
